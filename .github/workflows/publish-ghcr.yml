@@ -1,0 +1,101 @@
+# Goes in the Tamaya repository as .github/workflows/publish-ghcr.yml.
+# Builds the two images canales-madrid runs (api and worker-resolve, `runtime` stage) from ONE commit (the pin: tools/dev/whatsapp-src.sh) and
+# publishes them to GitHub Container Registry. The worker that drives WhatsApp Web (worker-publish) is not here: it runs on the host.
+# Run it by hand: Actions > «Publish images to GHCR» > Run workflow, ref = the pin. The job summary prints the lines to paste into canales-madrid.
+# No secret to create: it pushes with the GITHUB_TOKEN of the run. The repository is public, but a new package starts private: after the first
+# run open each package (Your profile > Packages > Package settings) and set it Public, so nobody needs a token to pull it.
+name: Publish images to GHCR
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit to build (full or short SHA; canales-madrid pins f406c6d35257a34569008220f8e2633e723d1204)
+        required: true
+        type: string
+      platforms:
+        description: Platforms (arm64 is for Macs; the server is amd64)
+        required: false
+        default: linux/amd64,linux/arm64
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-ghcr
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: tamaya-api, dockerfile: apps/api/Dockerfile, variable: TAMAYA_API_IMAGE }
+          - { name: tamaya-worker-resolve, dockerfile: apps/worker-resolve/Dockerfile, variable: TAMAYA_WORKER_RESOLVE_IMAGE }
+    steps:
+      - name: Check the inputs
+        env:
+          REF: ${{ inputs.ref }}
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          [[ "$REF" =~ ^[0-9a-f]{7,40}$ ]] || { echo "ref must be a commit SHA, not a branch or tag" >&2; exit 1; }
+          [[ "$PLATFORMS" =~ ^linux/(amd64|arm64)(,linux/(amd64|arm64))?$ ]] || { echo "platforms: linux/amd64 and/or linux/arm64" >&2; exit 1; }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Name the image
+        id: meta
+        env:
+          NAME: ${{ matrix.name }}
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${NAME}" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          echo "full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: runtime
+          platforms: ${{ inputs.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.meta.outputs.full }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+      - name: Digest to paste into canales-madrid
+        env:
+          VARIABLE: ${{ matrix.variable }}
+          IMAGE: ${{ steps.meta.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          FULL: ${{ steps.meta.outputs.full }}
+        run: |
+          {
+            echo "### ${VARIABLE}, commit ${FULL}"
+            echo '```'
+            echo "${VARIABLE}=${IMAGE}@${DIGEST}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
