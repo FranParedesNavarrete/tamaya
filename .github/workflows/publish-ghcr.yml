@@ -2,8 +2,7 @@
 # Builds the two images canales-madrid runs (api and worker-resolve, `runtime` stage) from ONE commit (the pin: tools/dev/whatsapp-src.sh) and
 # publishes them to GitHub Container Registry. The worker that drives WhatsApp Web (worker-publish) is not here: it runs on the host.
 # Run it by hand: Actions > «Publish images to GHCR» > Run workflow, ref = the pin. The job summary prints the lines to paste into canales-madrid.
-# No secret to create: it pushes with the GITHUB_TOKEN of the run. The repository is public, but a new package starts private: after the first
-# run open each package (Your profile > Packages > Package settings) and set it Public, so nobody needs a token to pull it.
+# No secret to create: it pushes with the GITHUB_TOKEN of the run. The repository is public and so are its packages: nobody needs a token to pull them.
 name: Publish images to GHCR
 
 on:
