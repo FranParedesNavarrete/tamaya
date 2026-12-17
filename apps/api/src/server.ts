@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import Fastify from 'fastify';
 import { stdTimeFunctions } from 'pino';
@@ -14,6 +15,8 @@ import { settingsRoutes } from './routes/settings.js';
 import { opsRoutes } from './routes/ops.js';
 import { registerAuth } from './auth.js';
 import { AuthConfigError, resolveAuthConfig } from './auth-config.js';
+import { WebAuthConfigError, resolveWebAuthConfig } from './web-auth/config.js';
+import { registerWebAuthRoutes } from './web-auth/routes.js';
 import { closeQueue } from './queue/bullmq.js';
 import { startInsightsScheduler } from './insights-scheduler.js';
 import { startAlertWatchdog } from './alerts/watchdog.js';
@@ -98,6 +101,21 @@ async function main() {
     throw err;
   }
 
+  // Login de la interfaz web (Google/GitHub). Independiente del Bearer de la API.
+  let webAuth;
+  try {
+    webAuth = resolveWebAuthConfig(process.env, {
+      production: authConfig.production,
+      randomSecret: () => randomBytes(32).toString('hex'),
+    });
+  } catch (err) {
+    if (err instanceof WebAuthConfigError) {
+      console.error(`[tamaya-api] configuración del login web inválida: ${err.message}`);
+      process.exit(1);
+    }
+    throw err;
+  }
+
   const app = Fastify({ logger: buildLoggerConfig() }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
@@ -105,6 +123,8 @@ async function main() {
 
   await app.register(cors, {
     origin: (process.env.API_CORS_ORIGIN ?? 'http://localhost:5173').split(','),
+    // La web consulta /auth/me y /auth/logout con la cookie de sesión.
+    credentials: true,
   });
   await app.register(multipart, {
     limits: { fileSize: 100 * 1024 * 1024 },   // 100 MB
@@ -147,6 +167,19 @@ async function main() {
   // son públicas; /docs solo si TAMAYA_DOCS_ENABLED=true; el resto exige token
   // (ver auth.ts y auth-config.ts).
   registerAuth(app, authConfig);
+
+  // Login web: /auth/* (públicas para el guard Bearer; se protegen solas con
+  // state/cookie firmada). Ocultas de la documentación OpenAPI.
+  registerWebAuthRoutes(app, webAuth);
+  const enabledProviders = (['google', 'github'] as const).filter((p) => webAuth.providers[p]);
+  if (enabledProviders.length === 0) {
+    app.log.warn('Login web sin proveedores: define ACCESS_GOOGLE y/o ACCESS_GITHUB (+ credenciales). Nadie podrá entrar en la interfaz.');
+  } else {
+    app.log.info({ providers: enabledProviders }, 'Login web activo');
+  }
+  if (webAuth.ephemeralSecret && enabledProviders.length > 0) {
+    app.log.warn('TAMAYA_SESSION_SECRET sin definir — secreto temporal: las sesiones se pierden al reiniciar la API (solo desarrollo)');
+  }
 
   app.get('/health', async () => ({ ok: true, ts: new Date().toISOString() }));
 

@@ -599,6 +599,44 @@ también sigue disponible copiar la sesión (ver *Despliegue en servidor Linux*)
 
 ---
 
+## Login de la interfaz web (Google / GitHub)
+
+La web exige iniciar sesión. Es **independiente** del token Bearer de la API
+(que no cambia: VISTA, n8n y scripts siguen usando `TAMAYA_API_TOKEN`).
+
+- **Rutas públicas:** `/api/v1/documentation` y `/embed/*` (widgets para
+  iframes; sus datos siguen protegidos por el token de la API). `?embed=1` en
+  cualquier otra ruta **sí** exige sesión.
+- **Alcance:** el login protege la **interfaz**, no los datos: quien tenga el
+  token Bearer sigue pudiendo llamar a la API directamente.
+
+Quién puede entrar se define por proveedor en el `.env`:
+
+| Variable | Valor | Efecto |
+|---|---|---|
+| `ACCESS_GOOGLE` / `ACCESS_GITHUB` | vacía o sin definir | Proveedor **desactivado** (nunca "abierto"). |
+| | `*` | Cualquier cuenta de ese proveedor con email verificado. |
+| | `a@x.com,b@y.com` | Solo esos emails (con GitHub vale cualquier email verificado de la cuenta). |
+
+Cada proveedor activo necesita `*_CLIENT_ID` y `*_CLIENT_SECRET`; la API no
+arranca si falta alguno. En producción también es obligatorio
+`TAMAYA_SESSION_SECRET` (`openssl rand -hex 32`), que firma la cookie de sesión.
+
+Callbacks a registrar en cada consola (`API_PUBLIC_URL` + ruta):
+
+```txt
+Google: http://localhost:3001/auth/google/callback
+GitHub: http://localhost:3001/auth/github/callback
+```
+
+La sesión es una cookie `HttpOnly` + `SameSite=Lax` (`Secure` si la API va por
+https) que dura 7 días (`TAMAYA_SESSION_TTL_HOURS`). Web y API deben compartir
+dominio para que el navegador la envíe a la API. Cambiar `ACCESS_*` requiere
+reiniciar la API; no cierra las sesiones ya abiertas (para eso, rota
+`TAMAYA_SESSION_SECRET`).
+
+---
+
 ## WhatsApp desde la UI, selectores editables y embed (Iteración 2)
 
 ### Control server (worker-publish nativo)
@@ -686,6 +724,10 @@ http://localhost:${WEB_PORT}/jobs?embed=1
 El flag se recuerda durante la sesión del navegador (`?embed=0` lo desactiva).
 El modo embed **no** cambia la seguridad: las llamadas a la API siguen
 necesitando el API token. No hay aún tokens temporales ni scopes.
+
+Para iframes en otras apps usa las rutas **`/embed/<widget>`** (públicas, ver
+«Login de la interfaz web»): el resto de rutas piden sesión aunque lleven
+`?embed=1`, y un iframe de otro dominio no recibe la cookie de sesión.
 
 ---
 
