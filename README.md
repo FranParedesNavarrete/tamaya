@@ -622,16 +622,23 @@ Cada proveedor activo necesita `*_CLIENT_ID` y `*_CLIENT_SECRET`; la API no
 arranca si falta alguno. En producción también es obligatorio
 `TAMAYA_SESSION_SECRET` (`openssl rand -hex 32`), que firma la cookie de sesión.
 
-Callbacks a registrar en cada consola (`API_PUBLIC_URL` + ruta):
+Las rutas `/auth/*` se sirven por el **mismo origen que la web** (en desarrollo
+las reenvía Vite; en producción, el nginx de la web, hacia `api:3001`), así que
+la API puede ser interna y no hace falta publicar su puerto. Callbacks a
+registrar en cada consola (`WEB_PUBLIC_URL` + ruta, sin puerto en producción):
 
 ```txt
-Google: http://localhost:3001/auth/google/callback
-GitHub: http://localhost:3001/auth/github/callback
+Desarrollo:  http://localhost:5173/auth/google/callback   (y /github/)
+Producción:  https://tamaya.midominio.com/auth/google/callback   (y /github/)
 ```
 
-La sesión es una cookie `HttpOnly` + `SameSite=Lax` (`Secure` si la API va por
-https) que dura 7 días (`TAMAYA_SESSION_TTL_HOURS`). Web y API deben compartir
-dominio para que el navegador la envíe a la API. Cambiar `ACCESS_*` requiere
+En producción pon `WEB_PUBLIC_URL=${APP_URL}` en el `.env` del servidor. Si hay un
+proxy delante de la web, solo tiene que enviar el dominio al contenedor `web`;
+el reenvío de `/auth/` a la API lo hace el nginx del propio contenedor
+(`API_UPSTREAM`, por defecto `http://api:3001`).
+
+La sesión es una cookie `HttpOnly` + `SameSite=Lax` (`Secure` si `WEB_PUBLIC_URL`
+es https) que dura 7 días (`TAMAYA_SESSION_TTL_HOURS`). Cambiar `ACCESS_*` requiere
 reiniciar la API; no cierra las sesiones ya abiertas (para eso, rota
 `TAMAYA_SESSION_SECRET`).
 

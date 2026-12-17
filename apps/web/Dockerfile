@@ -22,7 +22,9 @@ COPY apps/web ./apps/web/
 RUN npm run build -w apps/web
 
 FROM nginx:alpine AS runtime
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# Plantilla: la imagen de nginx sustituye ${API_UPSTREAM} al arrancar.
+ENV API_UPSTREAM=http://api:3001
+COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

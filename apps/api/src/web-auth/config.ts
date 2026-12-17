@@ -32,7 +32,7 @@ export interface WebAuthConfig {
   sessionSecret: string;
   /** Se generó al arrancar (solo dev): las sesiones se pierden al reiniciar. */
   ephemeralSecret: boolean;
-  /** URL pública de la API (la que ve el navegador), sin slash final. */
+  /** Origen público de las rutas /auth/* (por defecto, el de la web), sin slash final. */
   apiPublicUrl: string;
   /** URL pública de la web, sin slash final. Destino tras el login. */
   webPublicUrl: string;
@@ -134,8 +134,12 @@ export function resolveWebAuthConfig(env: Env, opts: { production: boolean; rand
     ephemeralSecret = true;
   }
 
-  const apiPublicUrl = stripSlash(env.API_PUBLIC_URL || `http://localhost:${env.API_PORT || 3001}`);
+  // Las rutas /auth/* se sirven por el MISMO origen que la web (el proxy/nginx de
+  // la web las reenvía a la API, que puede ser interna). Por eso el callback de
+  // OAuth es `${WEB_PUBLIC_URL}/auth/<proveedor>/callback`. API_PUBLIC_URL solo
+  // hace falta si se quiere exponer la API en otro origen.
   const webPublicUrl = stripSlash(env.WEB_PUBLIC_URL || 'http://localhost:5173');
+  const apiPublicUrl = stripSlash(env.API_PUBLIC_URL || webPublicUrl);
   const ttlH = Number(env.TAMAYA_SESSION_TTL_HOURS);
   const sessionTtlSec = Number.isFinite(ttlH) && ttlH > 0 ? Math.round(ttlH * 3600) : DEFAULT_SESSION_TTL_SEC;
 

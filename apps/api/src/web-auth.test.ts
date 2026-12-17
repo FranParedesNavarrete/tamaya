@@ -58,6 +58,15 @@ test('producción con proveedor exige TAMAYA_SESSION_SECRET (>= 32)', () => {
   assert.equal(dev.ephemeralSecret, true);
 });
 
+test('el callback de OAuth cuelga del origen de la web (sin puerto de la API)', () => {
+  const env = { ACCESS_GOOGLE: '*', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'sec', TAMAYA_SESSION_SECRET: SECRET };
+  const prod = resolveWebAuthConfig({ ...env, WEB_PUBLIC_URL: 'https://tamaya.k1t.eu/' }, { production: true });
+  assert.equal(prod.apiPublicUrl, 'https://tamaya.k1t.eu');   // /auth/<proveedor>/callback se registra sobre este origen
+  assert.equal(prod.secureCookies, true);
+  const over = resolveWebAuthConfig({ ...env, WEB_PUBLIC_URL: 'https://a.test', API_PUBLIC_URL: 'https://api.test' }, { production: true });
+  assert.equal(over.apiPublicUrl, 'https://api.test');
+});
+
 // ---------- sesión firmada ----------
 
 test('token: firma válida, manipulado, caducado y de otro tipo', () => {

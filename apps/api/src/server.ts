@@ -123,8 +123,6 @@ async function main() {
 
   await app.register(cors, {
     origin: (process.env.API_CORS_ORIGIN ?? 'http://localhost:5173').split(','),
-    // La web consulta /auth/me y /auth/logout con la cookie de sesión.
-    credentials: true,
   });
   await app.register(multipart, {
     limits: { fileSize: 100 * 1024 * 1024 },   // 100 MB
