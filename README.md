@@ -599,6 +599,51 @@ también sigue disponible copiar la sesión (ver *Despliegue en servidor Linux*)
 
 ---
 
+## Login de la interfaz web (Google / GitHub)
+
+La web exige iniciar sesión. Es **independiente** del token Bearer de la API
+(que no cambia: VISTA, n8n y scripts siguen usando `TAMAYA_API_TOKEN`).
+
+- **Rutas públicas:** `/api/v1/documentation` y `/embed/*` (widgets para
+  iframes; sus datos siguen protegidos por el token de la API). `?embed=1` en
+  cualquier otra ruta **sí** exige sesión.
+- **Alcance:** el login protege la **interfaz**, no los datos: quien tenga el
+  token Bearer sigue pudiendo llamar a la API directamente.
+
+Quién puede entrar se define por proveedor en el `.env`:
+
+| Variable | Valor | Efecto |
+|---|---|---|
+| `ACCESS_GOOGLE` / `ACCESS_GITHUB` | vacía o sin definir | Proveedor **desactivado** (nunca "abierto"). |
+| | `*` | Cualquier cuenta de ese proveedor con email verificado. |
+| | `a@x.com,b@y.com` | Solo esos emails (con GitHub vale cualquier email verificado de la cuenta). |
+
+Cada proveedor activo necesita `*_CLIENT_ID` y `*_CLIENT_SECRET`; la API no
+arranca si falta alguno. En producción también es obligatorio
+`TAMAYA_SESSION_SECRET` (`openssl rand -hex 32`), que firma la cookie de sesión.
+
+Las rutas `/auth/*` se sirven por el **mismo origen que la web** (en desarrollo
+las reenvía Vite; en producción, el nginx de la web, hacia `api:3001`), así que
+la API puede ser interna y no hace falta publicar su puerto. Callbacks a
+registrar en cada consola (`WEB_PUBLIC_URL` + ruta, sin puerto en producción):
+
+```txt
+Desarrollo:  http://localhost:5173/auth/google/callback   (y /github/)
+Producción:  https://tamaya.midominio.com/auth/google/callback   (y /github/)
+```
+
+En producción pon `WEB_PUBLIC_URL=${APP_URL}` en el `.env` del servidor. Si hay un
+proxy delante de la web, solo tiene que enviar el dominio al contenedor `web`;
+el reenvío de `/auth/` a la API lo hace el nginx del propio contenedor
+(`API_UPSTREAM`, por defecto `http://api:3001`).
+
+La sesión es una cookie `HttpOnly` + `SameSite=Lax` (`Secure` si `WEB_PUBLIC_URL`
+es https) que dura 7 días (`TAMAYA_SESSION_TTL_HOURS`). Cambiar `ACCESS_*` requiere
+reiniciar la API; no cierra las sesiones ya abiertas (para eso, rota
+`TAMAYA_SESSION_SECRET`).
+
+---
+
 ## WhatsApp desde la UI, selectores editables y embed (Iteración 2)
 
 ### Control server (worker-publish nativo)
@@ -686,6 +731,10 @@ http://localhost:${WEB_PORT}/jobs?embed=1
 El flag se recuerda durante la sesión del navegador (`?embed=0` lo desactiva).
 El modo embed **no** cambia la seguridad: las llamadas a la API siguen
 necesitando el API token. No hay aún tokens temporales ni scopes.
+
+Para iframes en otras apps usa las rutas **`/embed/<widget>`** (públicas, ver
+«Login de la interfaz web»): el resto de rutas piden sesión aunque lleven
+`?embed=1`, y un iframe de otro dominio no recibe la cookie de sesión.
 
 ---
 

@@ -6,6 +6,7 @@ import type { AuthConfig } from './auth-config.js';
 /**
  * Rutas siempre públicas (no requieren token nunca):
  *   - GET /health              → healthcheck / readiness
+ *   - /auth/*                  → login web (OAuth), ver web-auth/
  *   - GET /settings/security   → estado de configuración ({ apiTokenConfigured,
  *                                apiTokenSource }). No expone ningún secreto.
  *
@@ -15,6 +16,9 @@ import type { AuthConfig } from './auth-config.js';
  */
 function isPublicRoute(method: string, path: string, docsPublic: boolean): boolean {
   if (path === '/health') return true;
+  // Login de la interfaz web (OAuth Google/GitHub). Son rutas para el navegador
+  // y se protegen solas (state firmado, cookie de sesión); no usan Bearer.
+  if (path === '/auth' || path.startsWith('/auth/')) return true;
   if (method === 'GET' && path === '/settings/security') return true;
   if (docsPublic && method === 'GET' && (path === '/docs' || path.startsWith('/docs/'))) return true;
   return false;

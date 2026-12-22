@@ -1,0 +1,45 @@
+/* Login de Tamaya. Variables propias para poder arrancar siempre en oscuro
+   (la "noche" del cohete) y terminar en el tema que el usuario tenga guardado. */
+.tl-root {
+  --tl-bg: #09090b; --tl-ink: #f8fafc; --tl-mut: #8b8b94;
+  --tl-card: rgba(255,255,255,.05); --tl-bd: rgba(255,255,255,.12);
+  --tl-btn: rgba(255,255,255,.06); --tl-btn-fg: #f8fafc;
+  position: relative; overflow: hidden; min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: 24px;
+  background: var(--tl-bg); color: var(--tl-ink);
+  transition: background .9s, color .9s;
+}
+.tl-root.tl-light {
+  --tl-bg: #fafaf7; --tl-ink: #0f172a; --tl-mut: #64748b;
+  --tl-card: #fff; --tl-bd: #e4e0d6; --tl-btn: #fff; --tl-btn-fg: #0f172a;
+}
+.tl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.tl-main { position: relative; z-index: 1; width: min(380px, 100%); text-align: center; }
+.tl-logo { position: relative; z-index: 0; width: 200px; height: 200px; display: block; margin: 0 auto 8px; overflow: visible; }
+.tl-rest { position: relative; z-index: 1; }
+.tl-title {
+  margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; color: var(--tl-ink);
+  text-shadow: 0 0 6px var(--tl-bg), 0 0 14px var(--tl-bg), 0 0 22px var(--tl-bg);
+  transition: text-shadow .9s;
+}
+.tl-sub { margin: 4px 0 28px; color: var(--tl-mut); }
+.tl-card {
+  background: var(--tl-card); border: 1px solid var(--tl-bd); border-radius: 16px; padding: 20px;
+  display: grid; gap: 10px; box-shadow: 0 20px 40px -24px rgba(0,0,0,.25); transition: background .9s, border-color .9s;
+}
+.tl-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; border-radius: 10px;
+  border: 1px solid var(--tl-bd); background: var(--tl-btn); color: var(--tl-btn-fg);
+  font: 600 15px system-ui, sans-serif; text-decoration: none; cursor: pointer;
+  transition: transform .15s, box-shadow .15s, background .9s, color .9s, border-color .9s;
+}
+.tl-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(0,0,0,.45); }
+.tl-btn:focus-visible { outline: 2px solid var(--tl-ink); outline-offset: 2px; }
+.tl-note { display: block; margin-top: 18px; color: var(--tl-mut); font-size: 12px; }
+.tl-alert {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; text-align: left;
+  border: 1px solid #ef444466; background: #ef444418; color: var(--tl-ink);
+}
+.tl-empty { color: var(--tl-mut); font-size: 14px; line-height: 1.5; text-align: left; }
+.tl-empty code { font-size: 12px; background: var(--tl-btn); border: 1px solid var(--tl-bd); border-radius: 4px; padding: 1px 4px; }
+@media (prefers-reduced-motion: reduce) { .tl-root, .tl-btn, .tl-card, .tl-title { transition: none; } }
