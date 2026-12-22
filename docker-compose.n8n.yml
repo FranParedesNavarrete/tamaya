@@ -1,4 +1,4 @@
-# Override SOLO PARA PRODUCCIÓN: conecta la API a la red de n8n para que pueda
+# Override SOLO PARA PRODUCCIÓN: conecta la API a la red de n8n (y la web al proxy) para que pueda
 # llamar al webhook de notificaciones por nombre de contenedor
 # (N8N_BASE_URL=http://n8n_autoritas:5678), sin salir a internet.
 #
@@ -12,6 +12,15 @@ services:
   api:
     networks:
       proxy: {}
+
+  # El nginx del host (reverse proxy https) llega a la web por esta red con el
+  # nombre `tamaya-web`:  set $upstream http://tamaya-web:5173;
+  web:
+    networks:
+      default: {}
+      proxy:
+        aliases:
+          - tamaya-web
 
 networks:
   proxy:
