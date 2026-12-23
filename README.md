@@ -644,6 +644,16 @@ reiniciar la API; no cierra las sesiones ya abiertas (para eso, rota
 
 ---
 
+### Detrás de un reverse proxy (un solo dominio)
+
+Ejemplo de `server` nginx para `https://tamaya.midominio.com`:
+
+- `location /backend/` → API (`rewrite ^/backend/(.*)$ /$1 break;`, puerto `API_PORT`). Los clientes de la API usan `https://tamaya.midominio.com/backend/...` con su Bearer.
+- `location /` → la web. `/auth/*` lo reenvía la propia web a la API.
+
+En el `.env`: `WEB_PUBLIC_URL=https://tamaya.midominio.com` y `VITE_API_BASE_URL=https://tamaya.midominio.com/backend`.
+Callbacks OAuth: `https://tamaya.midominio.com/auth/google/callback` y `/auth/github/callback`.
+
 ## WhatsApp desde la UI, selectores editables y embed (Iteración 2)
 
 ### Control server (worker-publish nativo)
