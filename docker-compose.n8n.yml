@@ -13,14 +13,15 @@ services:
     networks:
       proxy: {}
 
-  # El nginx del host (reverse proxy https) llega a la web por esta red con el
-  # nombre `tamaya-web`:  set $upstream http://tamaya-web:5173;
+  # Si un reverse proxy del host (nginx https) comparte esa red, llega a la web
+  # por este alias (WEB_DOCKER_ALIAS, por defecto `tamaya-web`):
+  #   set $upstream http://tamaya-web:5173;
   web:
     networks:
       default: {}
       proxy:
         aliases:
-          - tamaya-web
+          - ${WEB_DOCKER_ALIAS:-tamaya-web}
 
 networks:
   proxy:
