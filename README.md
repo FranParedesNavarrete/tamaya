@@ -429,6 +429,29 @@ solo uso `fix-perms` antes de cada arranque (idempotente). `worker-publish`
 nativo sigue pudiendo leer la media. Si usas otro uid de host, ajusta el `chown`
 de `fix-perms`.
 
+#### La web en producción: nginx, sin puerto y privada
+
+Nunca expongas el servidor de desarrollo de Vite (`target: dev`): una petición
+HTTP basta para ejecutar código en el contenedor (GHSA-p4f5-76q4-ffq7, sin parche
+en Vite 5). `docker-compose.prod.yml` sirve la web con la imagen `runtime` (nginx
++ `dist`), sin puerto publicado en el host ni código montado. El reverse proxy
+llega a `web:80` por la red de Docker (alias `WEB_DOCKER_ALIAS` de
+`docker-compose.n8n.yml`) y nginx reenvía `/auth/*` a la API (`API_UPSTREAM`).
+
+Para que la interfaz sea privada (VPN / red interna), restringe en el reverse proxy
+la web y `/auth/`, y deja `/backend/` (la API, con su Bearer) como esté:
+
+```nginx
+location /backend/ { ... }            # API: Bearer, sin restricción de red
+location / {
+    allow <red-vpn-o-interna>;       # la misma que usas para otros servicios privados
+    deny  all;
+    set $upstream http://tamaya-web:80;
+    proxy_pass $upstream;
+    ...
+}
+```
+
 #### worker-publish con un usuario sin privilegios
 
 `worker-publish` y el control server pilotan Chromium con la sesión de WhatsApp:

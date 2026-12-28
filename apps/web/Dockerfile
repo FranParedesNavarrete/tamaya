@@ -19,6 +19,8 @@ COPY apps/web/package.json apps/web/
 COPY packages ./packages/
 RUN npm ci
 COPY apps/web ./apps/web/
+# La web compila contra los tipos de @tamaya/shared-types (su dist no está en el repo).
+RUN npm run build -w packages/shared-types
 RUN npm run build -w apps/web
 
 FROM nginx:alpine AS runtime
