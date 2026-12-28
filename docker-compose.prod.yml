@@ -1,4 +1,5 @@
-# Override SOLO PARA PRODUCCIÓN: API y worker-resolve corren compilados y SIN root.
+# Override SOLO PARA PRODUCCIÓN: API y worker-resolve corren compilados y SIN root,
+# y la web se sirve compilada con nginx (nunca el servidor de desarrollo de Vite).
 #
 # - Compilados (`node dist/...`) en vez de `tsx watch`: si el proceso muere, el
 #   contenedor cae y `restart: unless-stopped` lo levanta. Con el watcher el
@@ -6,6 +7,12 @@
 # - Como usuario `node` (uid 1000), el de las imágenes runtime. Los directorios
 #   del host que montan (media y logs de la API) los pone a uid 1000 el servicio
 #   `fix-perms` antes de arrancar, de forma idempotente.
+#
+# - Web: imagen `runtime` (nginx + dist). El servidor de desarrollo de Vite NO debe
+#   exponerse nunca: permitía ejecución remota de código (GHSA-p4f5-76q4-ffq7).
+#   Sin puerto publicado en el host ni código montado: solo es alcanzable por la
+#   red de Docker (el reverse proxy llega a `web:80`, p. ej. por el alias de
+#   docker-compose.n8n.yml). nginx reenvía /auth/* a la API por la red interna.
 #
 # No se carga por defecto. Se activa en el .env del servidor con:
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.n8n.yml:docker-compose.prod.yml
@@ -53,3 +60,25 @@ services:
         condition: service_completed_successfully
     volumes: !override
       - ${TAMAYA_TMP_DIR}:${TAMAYA_TMP_DIR}
+
+  web:
+    build:
+      target: runtime
+    # La imagen runtime arranca nginx: sin el `npm run dev` del compose base.
+    command: !reset null
+    environment:
+      # A dónde reenvía nginx /auth/* (login). La API es interna.
+      API_UPSTREAM: "http://api:${API_PORT}"
+    # Sin puerto en el host (el reverse proxy usa la red de Docker) y sin montar
+    # el código fuente del host.
+    ports: !reset []
+    volumes: !reset []
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
